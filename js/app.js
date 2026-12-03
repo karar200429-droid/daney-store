@@ -208,12 +208,12 @@ function addToCart() {
 function setHash() {
   if (!cur) return;
   const q = new URLSearchParams({ p: cur.p.id, ...cur.sel });
-  history.replaceState(null, '', '#' + q.toString());
+  try { history.replaceState(null, '', '#' + q.toString()); } catch {}
 }
 async function share() {
   const url = location.href, title = `${cur.p.name} – Daney Store`;
   if (navigator.share) { try { await navigator.share({ title, url }); } catch {} return; }
-  try { await navigator.clipboard.writeText(url); toast('تم نسخ الرابط'); } catch { prompt('انسخ الرابط:', url); }
+  try { await navigator.clipboard.writeText(url); toast('تم نسخ الرابط'); } catch { toast('ما گدرنا ننسخ الرابط'); }
 }
 
 /* ---------------- cart ---------------- */
@@ -301,7 +301,7 @@ function checkout() {
     if (!/^07\d{9}$/.test(c.phone)) { $('#fErr').textContent = 'رقم الهاتف يجب أن يبدأ بـ 07 ويتكون من 11 رقماً'; return; }
     cust = { name: c.name, phone: c.phone, gov: c.gov, addr: c.addr }; store.set(CUST_KEY, cust);
     const no = orderNo(), total = totals().total, url = waLink(buildMessage(no, c));
-    const w = window.open(url, '_blank', 'noopener');
+    let w = null; try { w = window.open(url, '_blank', 'noopener'); } catch {}
     const box = document.createElement('div'); box.className = 'ok';
     box.innerHTML = `<div class="big">✓</div><h3>طلبك جاهز</h3>
       <p>رقم الطلب: <b class="no"></b> · الإجمالي: <b class="tt"></b></p>
@@ -327,7 +327,7 @@ function closeAll(restore = true) {
   $$('.modal.show,.drawer.show').forEach(m => m.classList.remove('show'));
   $('#drawer').setAttribute('aria-hidden', 'true');
   $('#shade').classList.remove('show'); document.documentElement.classList.remove('lock');
-  if (cur) { cur = null; history.replaceState(null, '', location.pathname + location.search); }
+  if (cur) { cur = null; try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
   if (restore) lastFocus?.focus?.({ preventScroll: true });
 }
 let tt; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 1800); }
