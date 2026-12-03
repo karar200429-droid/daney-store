@@ -148,11 +148,11 @@ footer a{color:var(--ink)}
 .seg button:hover{background:var(--card)}
 .seg button.on{background:var(--red);color:#fff;box-shadow:0 6px 18px rgba(229,30,40,.35)}
 .seg button.on small{color:rgba(255,255,255,.85)}
-.sw{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 6px;margin:-4px -2px 0;scroll-snap-type:x proximity;scrollbar-width:thin}
-.sw button{flex:none;width:76px;border:0;background:none;padding:0;display:grid;gap:5px;scroll-snap-align:start;text-align:center}
-.sw .t{display:block;width:76px;height:95px;border-radius:12px;overflow:hidden;border:2px solid var(--line);background:#000;transition:border-color .2s,transform .2s,box-shadow .2s}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:12px 10px}
+.sw button{width:100%;border:0;background:none;padding:0;display:grid;gap:5px;scroll-snap-align:start;text-align:center}
+.sw .t{display:block;width:100%;aspect-ratio:4/5;border-radius:12px;overflow:hidden;border:2px solid var(--line);background:#000;transition:border-color .2s,transform .2s,box-shadow .2s}
 .sw .t img{width:100%;height:100%;object-fit:cover}
-.sw span.l{font-size:12px;color:var(--mut);line-height:1.2;direction:ltr}
+.sw span.l{font-size:12px;color:var(--mut);line-height:1.25;overflow-wrap:anywhere}
 .sw button:hover .t{border-color:#55555c}
 .sw button.on .t{border-color:var(--red);box-shadow:0 0 0 3px rgba(229,30,40,.25),0 8px 20px rgba(229,30,40,.25);transform:translateY(-2px)}
 .sw button.on span.l{color:var(--ink);font-weight:700}

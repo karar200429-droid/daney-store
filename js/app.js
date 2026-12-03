@@ -2,6 +2,7 @@
 'use strict';
 const S = window.STORE, PRODUCTS = window.PRODUCTS, GOV = window.GOVERNORATES, CATS = window.CATEGORIES;
 const DEFAULT_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+PRODUCTS.forEach(p => { p.options = p.options || []; });
 const CART_KEY = 'daney_cart_v2', CUST_KEY = 'daney_customer_v1';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -50,7 +51,7 @@ function priceOf(p, sel) {
 }
 function imagesOf(p, sel) {
   const v = variantOf(p, sel);
-  const list = v?.imgs || p.options.map(o => valueOf(p, o.key, sel[o.key])?.img).filter(Boolean);
+  const list = v?.imgs || (p.options.length ? p.options.map(o => valueOf(p, o.key, sel[o.key])?.img).filter(Boolean) : p.imgs || []);
   return [...new Set([...list, ...(v?.imgs ? [] : p.extraImgs || [])])];
 }
 const soldOutOf = (p, sel) => variantOf(p, sel)?.soldOut || p.soldOut || [];
@@ -78,7 +79,7 @@ let cust = store.get(CUST_KEY, {});
 let gov = GOV.includes(cust.gov) ? cust.gov : GOV[0];
 let cart = store.get(CART_KEY, []).filter(i => {
   const p = byId(i.pid);
-  if (!p || !i.sel || !sizesOf(p).includes(i.size) || !(i.q > 0)) return false;
+  if (!p || !i.sel || !(sizesOf(p).length ? sizesOf(p).includes(i.size) : i.size === '') || !(i.q > 0)) return false;
   const r = resolve(p, i.sel);
   return p.options.every(o => r[o.key] === i.sel[o.key]);
 });
@@ -107,7 +108,8 @@ function renderGrid() {
         : `<button class="mini" data-view="${p.id}" data-k="${o.key}" data-v="${v.id}" data-img="${img(thumbOf(p, o.key, v.id))}" aria-label="${esc(v.label)}"><img src="${img(thumbOf(p, o.key, v.id))}" alt="" loading="lazy"></button>`).join('')}
         ${o.values.length > 4 ? `<span class="more" dir="ltr">+${o.values.length - 4}</span>` : ''}</div>`;
     }
-    const cta = p.cat === 'set' ? 'كوّن طقمك' : o && o.values.length > 1 ? `اختر ${o.label} والمقاس` : 'اختر المقاس';
+    const sized = sizesOf(p).length > 0;
+    const cta = p.cat === 'set' ? 'كوّن طقمك' : o && o.values.length > 1 ? `اختر ${o.label}${sized ? ' والمقاس' : ''}` : sized ? 'اختر المقاس' : 'التفاصيل والطلب';
     return `<article class="card">
       <button class="ph" data-view="${p.id}" aria-label="عرض ${esc(p.name)}"><img src="${img(coverOf(p))}" alt="${esc(p.name)}" loading="lazy">${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ''}</button>
       <div class="info"><h3>${esc(p.name)}</h3>${minis}
@@ -171,8 +173,8 @@ function renderPD() {
   $('#pin').innerHTML = `
     <div><h3>${esc(p.name)}</h3><div class="price">${iqd(pr.p)}${pr.old ? `<s>${iqd(pr.old)}</s>` : ''}</div></div>
     ${groups}
-    <div class="opt" id="szGroup"><div class="oh">المقاس: <span class="val">${esc(cur.size)}</span></div>
-      <div class="sizes" role="radiogroup">${sizesOf(p).map(s => `<button role="radio" aria-checked="${s === cur.size}" class="${s === cur.size ? 'on' : ''}" data-size="${s}"${out.includes(s) ? ' disabled title="نفذ"' : ''}>${s}</button>`).join('')}</div></div>
+    ${sizesOf(p).length ? `<div class="opt" id="szGroup"><div class="oh">المقاس: <span class="val">${esc(cur.size)}</span></div>
+      <div class="sizes" role="radiogroup">${sizesOf(p).map(s => `<button role="radio" aria-checked="${s === cur.size}" class="${s === cur.size ? 'on' : ''}" data-size="${s}"${out.includes(s) ? ' disabled title="نفذ"' : ''}>${s}</button>`).join('')}</div></div>` : ''}
     <div class="err" id="szErr" aria-live="polite"></div>
     <p class="desc">${esc(p.desc)}</p>
     <button class="share" id="shareBtn">مشاركة هذا المنتج</button>
@@ -193,7 +195,7 @@ $('#pbox').addEventListener('click', e => {
 });
 function addToCart() {
   const { p, sel, size, qty } = cur;
-  if (!size) {
+  if (!size && sizesOf(p).length) {
     $('#szErr').textContent = 'اختر المقاس أولاً';
     const g = $('#szGroup'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake');
     g.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -223,7 +225,7 @@ function renderCart() {
   $('#items').innerHTML = cart.length ? cart.map((i, k) => {
     const p = byId(i.pid), u = lineUnit(i);
     return `<div class="it"><img src="${img(imagesOf(p, i.sel)[0])}" alt=""><div><h4>${esc(p.name)}</h4>
-      <small>${selLabel(p, i.sel).map(esc).join(' · ')} · المقاس <b dir="ltr">${i.size}</b></small>
+      <small>${[...selLabel(p, i.sel).map(esc), i.size ? `المقاس <b dir="ltr">${i.size}</b>` : ''].filter(Boolean).join(' · ')}</small>
       <small class="pr">${iqd(u * i.q)}</small></div>
       <div class="qty"><button data-inc="${k}" aria-label="زيادة">+</button><span>${i.q}</span><button data-dec="${k}" aria-label="إنقاص">−</button></div></div>`;
   }).join('') : `<div class="empty">السلة فارغة<br><a class="cta" href="#shop" data-close>تسوّق الآن</a></div>`;
@@ -257,7 +259,10 @@ function buildMessage(no, c) {
   L.push(`🛒 *طلب جديد – Daney Store*`, `رقم الطلب: ${no}`, '');
   cart.forEach((i, k) => {
     const p = byId(i.pid), u = lineUnit(i);
-    L.push(`${k + 1}) ${p.name}`, `   ${selLabel(p, i.sel).join(' – ')}`, `   المقاس: ${i.size} × ${i.q} = ${iqd(u * i.q)}`);
+    const opts = selLabel(p, i.sel).join(' – ');
+    L.push(`${k + 1}) ${p.name}`);
+    if (opts) L.push(`   ${opts}`);
+    L.push(`   ${i.size ? `المقاس: ${i.size} × ` : 'العدد: '}${i.q} = ${iqd(u * i.q)}`);
   });
   L.push('', `المجموع: ${iqd(t.sub)}`);
   if (t.d) L.push(`خصم عرض البجامات: −${iqd(t.d)}`);
