@@ -17,7 +17,7 @@ window.STORE = {
   // Pants deal: every 2 pants get this much off (15,000 each -> 2 for 25,000)
   pantsDeal: { category: 'pants', perPair: 5000 },
 
-  // Orders are sent here automatically (Netlify function → CallMeBot → store WhatsApp).
+  // Orders are sent here automatically (Netlify function → Telegram bot + Google Sheet).
   // If it fails, the customer gets a WhatsApp button instead, so no order is lost.
   orderEndpoint: '/api/order',
 

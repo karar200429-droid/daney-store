@@ -318,7 +318,12 @@ function checkout() {
     cust = { name: c.name, phone: c.phone, gov: c.gov, addr: c.addr }; store.set(CUST_KEY, cust);
     const btn = $('#fsub'); btn.disabled = true; btn.textContent = 'جاري إرسال الطلب…'; $('#fErr').textContent = '';
     const no = orderNo(), total = totals().total, msg = buildMessage(no, c);
-    const sent = await sendOrder({ no, text: msg, website: $('#fhp').value });
+    const t = totals();
+    const sent = await sendOrder({
+      no, website: $('#fhp').value, customer: c,
+      totals: { sub: t.sub, disc: t.d, ship: t.sh, total: t.total },
+      items: cart.map(i => { const p = byId(i.pid); return { name: p.name, options: selLabel(p, i.sel).join(' – '), size: i.size, qty: i.q, total: lineUnit(i) * i.q }; }),
+    });
     const box = document.createElement('div'); box.className = 'ok';
     if (sent) {
       box.innerHTML = `<div class="big">✓</div><h3>تم استلام طلبك</h3>
