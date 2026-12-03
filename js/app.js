@@ -273,6 +273,16 @@ function buildMessage(no, c) {
   return L.join('\n');
 }
 const WA_ICON = $('.wa-float svg').outerHTML;
+async function sendOrder(payload) {
+  if (!S.orderEndpoint) return false;
+  try {
+    const r = await fetch(S.orderEndpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload), signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
+    });
+    return r.ok && (await r.json()).ok === true;
+  } catch { return false; }
+}
 function checkout() {
   $('#cbox').innerHTML = `<button class="x" data-close aria-label="إغلاق">×</button><form class="form" id="of" novalidate>
     <h3>معلومات التوصيل</h3>
@@ -289,9 +299,10 @@ function checkout() {
       <div class="row save" id="fdr"><span>خصم البجامات</span><span id="fd"></span></div>
       <div class="row"><span>التوصيل</span><span id="fsh"></span></div>
       <div class="row t"><span>الإجمالي</span><span id="ft"></span></div></div>
+    <input id="fhp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
     <div class="err" id="fErr" aria-live="polite"></div>
-    <button class="full wa" type="submit">${WA_ICON} أرسل الطلب على واتساب</button>
-    <p class="note" style="margin:0;text-align:center">يفتح واتساب برسالة الطلب جاهزة، اضغط إرسال وراح نأكد وياك.</p></form>`;
+    <button class="full" type="submit" id="fsub">تأكيد الطلب</button>
+    <p class="note" style="margin:0;text-align:center">يوصلنا طلبك مباشرة، وراح نتصل بيك حتى نأكده قبل الشحن.</p></form>`;
   $('#fn').value = cust.name || ''; $('#fp').value = cust.phone || ''; $('#fa').value = cust.addr || '';
   const upd = () => {
     gov = $('#fg').value; renderCart(); const t = totals();
@@ -299,21 +310,33 @@ function checkout() {
     $('#fsh').textContent = iqd(t.sh); $('#ft').textContent = iqd(t.total);
   };
   upd(); $('#fg').onchange = upd;
-  $('#of').onsubmit = e => {
+  $('#of').onsubmit = async e => {
     e.preventDefault();
     const c = { name: $('#fn').value.trim(), phone: $('#fp').value.replace(/[\s-]/g, '').replace(/^\+?964/, '0'), gov, addr: $('#fa').value.trim(), note: $('#fnote').value.trim() };
     if (!c.name || !c.addr) { $('#fErr').textContent = 'يرجى ملء الاسم والعنوان'; return; }
     if (!/^07\d{9}$/.test(c.phone)) { $('#fErr').textContent = 'رقم الهاتف يجب أن يبدأ بـ 07 ويتكون من 11 رقماً'; return; }
     cust = { name: c.name, phone: c.phone, gov: c.gov, addr: c.addr }; store.set(CUST_KEY, cust);
-    const no = orderNo(), total = totals().total, url = waLink(buildMessage(no, c));
-    let w = null; try { w = window.open(url, '_blank', 'noopener'); } catch {}
+    const btn = $('#fsub'); btn.disabled = true; btn.textContent = 'جاري إرسال الطلب…'; $('#fErr').textContent = '';
+    const no = orderNo(), total = totals().total, msg = buildMessage(no, c);
+    const sent = await sendOrder({ no, text: msg, website: $('#fhp').value });
     const box = document.createElement('div'); box.className = 'ok';
-    box.innerHTML = `<div class="big">✓</div><h3>طلبك جاهز</h3>
-      <p>رقم الطلب: <b class="no"></b> · الإجمالي: <b class="tt"></b></p>
-      <p><b>آخر خطوة:</b> اضغط <b>إرسال</b> في واتساب حتى يوصلنا الطلب.<br>راح نتواصل وياك على <b class="ph" dir="ltr"></b> لتأكيده.</p>
-      <a class="full wa" target="_blank" rel="noopener">${WA_ICON} ${w ? 'افتح واتساب مرة ثانية' : 'افتح واتساب وأرسل الطلب'}</a>
-      <button class="full ghost" data-close>متابعة التسوق</button>`;
-    $('.no', box).textContent = no; $('.tt', box).textContent = iqd(total); $('.ph', box).textContent = c.phone; $('a', box).href = url;
+    if (sent) {
+      box.innerHTML = `<div class="big">✓</div><h3>تم استلام طلبك</h3>
+        <p>رقم الطلب: <b class="no"></b> · الإجمالي: <b class="tt"></b></p>
+        <p>راح نتصل بيك على <b class="ph" dir="ltr"></b> حتى نأكد الطلب، وبعدها يوصلك خلال 48 ساعة.</p>
+        <button class="full" data-close>متابعة التسوق</button>
+        <a class="full ghost" target="_blank" rel="noopener">عندك سؤال؟ راسلنا على واتساب</a>`;
+      $('a', box).href = waLink(`مرحبا، بخصوص طلبي رقم ${no}`);
+    } else {
+      // automatic sending unavailable: fall back to sending it from the customer's WhatsApp
+      box.innerHTML = `<div class="big">✓</div><h3>خطوة أخيرة</h3>
+        <p>رقم الطلب: <b class="no"></b> · الإجمالي: <b class="tt"></b></p>
+        <p>اضغط الزر وبعدها <b>إرسال</b> في واتساب حتى يوصلنا الطلب.<br>راح نتواصل وياك على <b class="ph" dir="ltr"></b> لتأكيده.</p>
+        <a class="full wa" target="_blank" rel="noopener">${WA_ICON} أرسل الطلب على واتساب</a>
+        <button class="full ghost" data-close>متابعة التسوق</button>`;
+      $('a', box).href = waLink(msg);
+    }
+    $('.no', box).textContent = no; $('.tt', box).textContent = iqd(total); $('.ph', box).textContent = c.phone;
     $('#cbox').replaceChildren(box);
     cart = []; saveCart(); renderCart();
   };
