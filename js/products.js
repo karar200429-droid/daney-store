@@ -125,7 +125,7 @@ window.PRODUCTS = [
     name: 'هودي أوفرسايز',
     desc: 'هودي قطن ثقيل بقصة أوفرسايز، بطبعات خلفية وأمامية. دافي ومريح للشتاء.',
     badge: '11 تصميم',
-    price: 30000,   // confirm
+    price: 30000,
     options: [
       { key: 'print', label: 'التصميم', style: 'swatch', values: [
         { id: 'hunter',      label: 'عيون صيادة' },
