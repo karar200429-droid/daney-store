@@ -25,7 +25,9 @@ export function readOrder(body) {
   })).filter(i => i.name);
   if (!items.length) return null;
   const t = body.totals || {};
-  return { no, customer, items, totals: { sub: num(t.sub), disc: num(t.disc), ship: num(t.ship), total: num(t.total) } };
+  const payment = str(body.payment, 40) || 'كاش عند الاستلام';
+  return { no, customer, items, payment, transfer: !!body.transfer,
+           totals: { sub: num(t.sub), disc: num(t.disc), ship: num(t.ship), total: num(t.total) } };
 }
 
 export function telegramText(o) {
@@ -38,10 +40,12 @@ export function telegramText(o) {
   });
   L.push('', `المجموع: ${iqd(t.sub)}`);
   if (t.disc) L.push(`خصم البجامات: −${iqd(t.disc)}`);
-  L.push(`التوصيل: ${iqd(t.ship)}`, `<b>الإجمالي: ${iqd(t.total)}</b>`, '');
+  L.push(`التوصيل: ${t.ship ? iqd(t.ship) : 'مجاني 🎉'}`, `<b>الإجمالي: ${iqd(t.total)}</b>`, '');
   L.push(`👤 ${esc(c.name)}`, `📞 ${c.phone}`, `📍 ${esc(c.gov)} – ${esc(c.addr)}`);
   if (c.note) L.push(`📝 ${esc(c.note)}`);
-  L.push('💵 الدفع عند الاستلام', '', `<a href="https://wa.me/964${c.phone.slice(1)}">راسل الزبون على واتساب</a>`);
+  L.push(`💵 الدفع: <b>${esc(o.payment)}</b>`);
+  if (o.transfer) L.push('⚠️ تواصل مع الزبون وارسله رقم التحويل');
+  L.push('', `<a href="https://wa.me/964${c.phone.slice(1)}">راسل الزبون على واتساب</a>`);
   return L.join('\n');
 }
 

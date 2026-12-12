@@ -66,8 +66,8 @@ function thumbOf(p, key, valId, sel = {}) {
 }
 function priceRange(p) {
   const combos = p.variants ? p.variants.map(v => resolve(p, Object.fromEntries(p.options.map(o => [o.key, v[o.key]])))) : [resolve(p)];
-  const ps = combos.map(c => priceOf(p, c).p);
-  return { min: Math.min(...ps), max: Math.max(...ps) };
+  const ps = combos.map(c => priceOf(p, c)), min = Math.min(...ps.map(x => x.p));
+  return { min, max: Math.max(...ps.map(x => x.p)), old: ps.find(x => x.p === min).old || p.old };
 }
 const coverOf = p => p.cover || imagesOf(p, resolve(p))[0];
 const mainOption = p => [...p.options].reverse().find(o => o.style === 'swatch' || o.style === 'color');
@@ -86,12 +86,18 @@ let cart = store.get(CART_KEY, []).filter(i => {
 const saveCart = () => store.set(CART_KEY, cart);
 const lineKey = (pid, sel, size) => pid + '|' + JSON.stringify(sel) + '|' + size;
 
-const shipFee = () => cart.length ? (S.delivery[gov] ?? S.delivery.default) : 0;
-const pantsQty = () => cart.reduce((a, i) => a + (byId(i.pid).cat === S.pantsDeal.category ? i.q : 0), 0);
+const pantsQty = () => cart.reduce((a, i) => a + (S.pantsDeal.products.includes(i.pid) ? i.q : 0), 0);
 const pantsDisc = () => Math.floor(pantsQty() / 2) * S.pantsDeal.perPair;
 const lineUnit = i => priceOf(byId(i.pid), i.sel).p;
 const subtotal = () => cart.reduce((a, i) => a + lineUnit(i) * i.q, 0);
-const totals = () => { const sub = subtotal(), d = pantsDisc(), sh = shipFee(); return { sub, d, sh, total: sub - d + sh }; };
+const totals = () => {
+  const sub = subtotal(), d = pantsDisc(), goods = sub - d;
+  const free = cart.length > 0 && S.freeDelivery && goods >= S.freeDelivery;
+  const sh = !cart.length || free ? 0 : (S.delivery[gov] ?? S.delivery.default);
+  return { sub, d, sh, free, toFree: S.freeDelivery ? Math.max(0, S.freeDelivery - goods) : 0, total: goods + sh };
+};
+const shipText = t => t.free ? 'مجاني' : iqd(t.sh);
+const PAY = S.payments || [{ id: 'cash', label: 'كاش عند الاستلام' }];
 
 /* ---------------- grid ---------------- */
 function renderChips() {
@@ -113,7 +119,7 @@ function renderGrid() {
     return `<article class="card">
       <button class="ph" data-view="${p.id}" aria-label="عرض ${esc(p.name)}"><img src="${img(coverOf(p))}" alt="${esc(p.name)}" loading="lazy">${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ''}</button>
       <div class="info"><h3>${esc(p.name)}</h3>${minis}
-        <div class="price">${r.min !== r.max ? '<small>يبدأ من</small>' : ''}${iqd(r.min)}${p.old ? `<s>${iqd(p.old)}</s>` : ''}</div>
+        <div class="price">${r.min !== r.max ? '<small>يبدأ من</small>' : ''}${iqd(r.min)}${r.old ? `<s>${iqd(r.old)}</s>` : ''}</div>
         <button class="add" data-view="${p.id}">${cta}</button></div></article>`;
   }).join('');
 }
@@ -160,8 +166,8 @@ function renderPD() {
     if (o.style === 'segment') {
       body = `<div class="seg" role="radiogroup">${av.map(v => {
         const cnt = p.options[idx + 1] ? availableValues(p, idx + 1, { ...sel, [o.key]: v.id }).length : 0;
-        const vp = priceOf(p, resolve(p, { ...sel, [o.key]: v.id })).p;
-        return `<button role="radio" aria-checked="${v.id === sel[o.key]}" class="${v.id === sel[o.key] ? 'on' : ''}" data-opt="${o.key}" data-val="${v.id}"><b>${esc(v.label)}</b><small>${iqd(vp)}${cnt > 1 ? ` · ${cnt} طبعات` : ''}</small></button>`;
+        const vp = priceOf(p, resolve(p, { ...sel, [o.key]: v.id }));
+        return `<button role="radio" aria-checked="${v.id === sel[o.key]}" class="${v.id === sel[o.key] ? 'on' : ''}" data-opt="${o.key}" data-val="${v.id}"><b>${esc(v.label)}</b><small>${vp.old ? `<s>${iqd(vp.old)}</s> ` : ''}${iqd(vp.p)}${cnt > 1 ? ` · ${cnt} طبعات` : ''}</small></button>`;
       }).join('')}</div>`;
     } else if (o.style === 'color') {
       body = `<div class="cl" role="radiogroup">${av.map(v => `<button role="radio" aria-checked="${v.id === sel[o.key]}" class="${v.id === sel[o.key] ? 'on' : ''}" data-opt="${o.key}" data-val="${v.id}"><i style="--c:${v.hex}"></i>${esc(v.label)}</button>`).join('')}</div>`;
@@ -233,10 +239,12 @@ function renderCart() {
   $('#df').hidden = !cart.length;
   $('#sub').textContent = iqd(t.sub);
   $('#disc').textContent = '− ' + iqd(t.d); $('#discRow').style.display = t.d ? 'flex' : 'none';
-  const hint = $('#dealHint');
-  hint.hidden = pq % 2 !== 1;
-  hint.textContent = 'ضيف بجامة ثانية وتوفّر ' + iqd(S.pantsDeal.perPair) + ' (قطعتين بـ 25 ألف)';
-  $('#ship').textContent = iqd(t.sh); $('#shipGov').textContent = `(${gov})`;
+  const hints = [];
+  if (pq % 2 === 1) hints.push('ضيف بجامة طبعة وحدة ثانية وتوفّر ' + iqd(S.pantsDeal.perPair) + ' (قطعتين بـ 25 ألف)');
+  if (cart.length && !t.free && t.toFree > 0) hints.push('باقي ' + iqd(t.toFree) + ' وتحصل على توصيل مجاني 🚚');
+  if (t.free) hints.push('🎉 طلبك ' + iqd(S.freeDelivery) + ' أو أكثر، التوصيل مجاني');
+  const hint = $('#dealHint'); hint.hidden = !hints.length; hint.innerHTML = hints.map(esc).join('<br>');
+  $('#ship').textContent = shipText(t); $('#shipGov').textContent = t.free ? '' : `(${gov})`;
   $('#total').textContent = iqd(t.total);
   $('#checkout').disabled = !cart.length;
 }
@@ -266,10 +274,10 @@ function buildMessage(no, c) {
   });
   L.push('', `المجموع: ${iqd(t.sub)}`);
   if (t.d) L.push(`خصم عرض البجامات: −${iqd(t.d)}`);
-  L.push(`التوصيل (${c.gov}): ${iqd(t.sh)}`, `*الإجمالي: ${iqd(t.total)}*`, '');
+  L.push(`التوصيل (${c.gov}): ${shipText(t)}`, `*الإجمالي: ${iqd(t.total)}*`, '');
   L.push(`👤 الاسم: ${c.name}`, `📞 الهاتف: ${c.phone}`, `📍 المحافظة: ${c.gov}`, `🏠 العنوان: ${c.addr}`);
   if (c.note) L.push(`📝 ملاحظات: ${c.note}`);
-  L.push(`💵 الدفع: عند الاستلام`);
+  L.push(`💵 الدفع: ${c.pay}`);
   return L.join('\n');
 }
 const WA_ICON = $('.wa-float svg').outerHTML;
@@ -291,13 +299,12 @@ function checkout() {
     <label>المحافظة<select id="fg">${GOV.map(g => `<option${g === gov ? ' selected' : ''}>${g}</option>`).join('')}</select></label>
     <label>العنوان (المنطقة، أقرب نقطة دالة)<input id="fa" autocomplete="street-address" required></label>
     <label>ملاحظات (اختياري)<textarea id="fnote" rows="2"></textarea></label>
-    <div class="pay"><b>طريقة الدفع</b>
-      <label><input type="radio" name="pm" checked> الدفع عند الاستلام</label>
-      <label class="off"><input type="radio" name="pm" disabled> زين كاش <small>قريباً</small></label>
-      <label class="off"><input type="radio" name="pm" disabled> FIB – المصرف العراقي الأول <small>قريباً</small></label></div>
+    <div class="pay" role="radiogroup" aria-label="طريقة الدفع"><b>طريقة الدفع</b>
+      ${PAY.map((m, k) => `<label><input type="radio" name="pm" value="${m.id}"${(cust.pay || PAY[0].id) === m.id ? ' checked' : ''}> ${esc(m.label)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</label>`).join('')}</div>
     <div class="sum"><div class="row"><span>المنتجات (${cart.reduce((a, i) => a + i.q, 0)})</span><span id="fs"></span></div>
       <div class="row save" id="fdr"><span>خصم البجامات</span><span id="fd"></span></div>
       <div class="row"><span>التوصيل</span><span id="fsh"></span></div>
+      <div class="hint" id="fhint" hidden></div>
       <div class="row t"><span>الإجمالي</span><span id="ft"></span></div></div>
     <input id="fhp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
     <div class="err" id="fErr" aria-live="polite"></div>
@@ -307,20 +314,22 @@ function checkout() {
   const upd = () => {
     gov = $('#fg').value; renderCart(); const t = totals();
     $('#fs').textContent = iqd(t.sub); $('#fd').textContent = '− ' + iqd(t.d); $('#fdr').style.display = t.d ? 'flex' : 'none';
-    $('#fsh').textContent = iqd(t.sh); $('#ft').textContent = iqd(t.total);
+    $('#fsh').textContent = shipText(t); $('#ft').textContent = iqd(t.total);
+    $('#fhint').hidden = t.free || !t.toFree; $('#fhint').textContent = 'باقي ' + iqd(t.toFree) + ' وتحصل على توصيل مجاني 🚚';
   };
   upd(); $('#fg').onchange = upd;
   $('#of').onsubmit = async e => {
     e.preventDefault();
     const c = { name: $('#fn').value.trim(), phone: $('#fp').value.replace(/[\s-]/g, '').replace(/^\+?964/, '0'), gov, addr: $('#fa').value.trim(), note: $('#fnote').value.trim() };
+    const pm = PAY.find(m => m.id === $('input[name=pm]:checked')?.value) || PAY[0]; c.pay = pm.label;
     if (!c.name || !c.addr) { $('#fErr').textContent = 'يرجى ملء الاسم والعنوان'; return; }
     if (!/^07\d{9}$/.test(c.phone)) { $('#fErr').textContent = 'رقم الهاتف يجب أن يبدأ بـ 07 ويتكون من 11 رقماً'; return; }
-    cust = { name: c.name, phone: c.phone, gov: c.gov, addr: c.addr }; store.set(CUST_KEY, cust);
+    cust = { name: c.name, phone: c.phone, gov: c.gov, addr: c.addr, pay: pm.id }; store.set(CUST_KEY, cust);
     const btn = $('#fsub'); btn.disabled = true; btn.textContent = 'جاري إرسال الطلب…'; $('#fErr').textContent = '';
     const no = orderNo(), total = totals().total, msg = buildMessage(no, c);
     const t = totals();
     const sent = await sendOrder({
-      no, website: $('#fhp').value, customer: c,
+      no, website: $('#fhp').value, customer: c, payment: pm.label, transfer: pm.id !== 'cash',
       totals: { sub: t.sub, disc: t.d, ship: t.sh, total: t.total },
       items: cart.map(i => { const p = byId(i.pid); return { name: p.name, options: selLabel(p, i.sel).join(' – '), size: i.size, qty: i.q, total: lineUnit(i) * i.q }; }),
     });
@@ -328,7 +337,7 @@ function checkout() {
     if (sent) {
       box.innerHTML = `<div class="big">✓</div><h3>تم استلام طلبك</h3>
         <p>رقم الطلب: <b class="no"></b> · الإجمالي: <b class="tt"></b></p>
-        <p>راح نتصل بيك على <b class="ph" dir="ltr"></b> حتى نأكد الطلب، وبعدها يوصلك خلال 48 ساعة.</p>
+        <p>راح نتصل بيك على <b class="ph" dir="ltr"></b> حتى نأكد الطلب${pm.id !== 'cash' ? ` ونرسلك رقم التحويل (${esc(pm.label)})` : ''}، وبعدها يوصلك خلال 48 ساعة.</p>
         <button class="full" data-close>متابعة التسوق</button>
         <a class="full ghost" target="_blank" rel="noopener">عندك سؤال؟ راسلنا على واتساب</a>`;
       $('a', box).href = waLink(`مرحبا، بخصوص طلبي رقم ${no}`);

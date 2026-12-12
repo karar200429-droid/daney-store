@@ -16,7 +16,7 @@
 const SECRET = 'CHANGE-ME-to-a-long-random-word';
 const STATUSES = ['جديد', 'مؤكد', 'تم الشحن', 'تم التسليم', 'ملغي'];
 const HEADERS = ['التاريخ', 'رقم الطلب', 'الحالة', 'الاسم', 'الهاتف', 'المحافظة', 'العنوان', 'المنتجات', 'عدد القطع',
-                 'المجموع', 'الخصم', 'التوصيل', 'الإجمالي', 'ملاحظات'];
+                 'المجموع', 'الخصم', 'التوصيل', 'الإجمالي', 'طريقة الدفع', 'ملاحظات'];
 
 function doPost(e) {
   try {
@@ -28,7 +28,7 @@ function doPost(e) {
       const items = o.items.map(i => `${i.name}${i.options ? ' (' + i.options + ')' : ''}${i.size ? ' – ' + i.size : ''} ×${i.qty}`).join('\n');
       const c = o.customer, t = o.totals;
       sheet.appendRow([new Date(), o.no, STATUSES[0], c.name, "'" + c.phone, c.gov, c.addr, items,
-                       o.items.reduce((a, i) => a + i.qty, 0), t.sub, t.disc, t.ship, t.total, c.note || '']);
+                       o.items.reduce((a, i) => a + i.qty, 0), t.sub, t.disc, t.ship, t.total, o.payment || '', c.note || '']);
       const row = sheet.getLastRow();
       sheet.getRange(row, 3).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
       sheet.getRange(row, 8).setWrap(true);

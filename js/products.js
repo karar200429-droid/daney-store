@@ -14,15 +14,26 @@ window.STORE = {
   // Delivery fee (IQD). From the store's stories: 5,000 to every governorate, within 48 hours.
   delivery: { default: 5000 },
 
-  // Pants deal: every 2 pants get this much off (15,000 each -> 2 for 25,000)
-  pantsDeal: { category: 'pants', perPair: 5000 },
+  // Free delivery when the products total (after discounts) reaches this amount
+  freeDelivery: 50000,
+
+  // Pants deal: every 2 single-print pants get this much off (15,000 each -> 2 for 25,000)
+  pantsDeal: { products: ['pants'], perPair: 5000 },
+
+  // Payment methods the customer picks from. The choice is sent with the order;
+  // for transfers you contact the customer and send them your number.
+  payments: [
+    { id: 'cash',     label: 'كاش عند الاستلام' },
+    { id: 'zaincash', label: 'زين كاش',   note: 'نتواصل وياك ونرسلك رقم التحويل' },
+    { id: 'superqi',  label: 'سوبر كي (SuperQi)', note: 'نتواصل وياك ونرسلك رقم التحويل' },
+  ],
 
   // Orders are sent here automatically (Netlify function → Telegram bot + Google Sheet).
   // If it fails, the customer gets a WhatsApp button instead, so no order is lost.
   orderEndpoint: '/api/order',
 
   // Show the "demo version" strip at the top of the page
-  demoBanner: true,
+  demoBanner: false,
 };
 
 window.GOVERNORATES = ['بغداد','البصرة','نينوى','أربيل','النجف','كربلاء','بابل','ذي قار','الأنبار','ديالى','كركوك','صلاح الدين','واسط','ميسان','القادسية','المثنى','دهوك','السليمانية'];
@@ -58,12 +69,12 @@ window.PRODUCTS = [
     cat: 'tee',
     name: 'تيشيرت كومبريشن',
     desc: 'قماش مطاطي ضاغط يبرز العضلات ويثبت بالتمرين. مريح للجم والاستخدام اليومي، والطبعة ما تروح بالغسيل.',
-    badge: 'ردن طويل + نص ردن',
-    price: 20000,
+    badge: 'خصم',
+    price: 18000,
     options: [
       { key: 'sleeve', label: 'النوع', style: 'segment', values: [
-        { id: 'short', label: 'نص ردن',   price: 20000 },
-        { id: 'long',  label: 'ردن طويل', price: 20000 },   // confirm
+        { id: 'short', label: 'نص ردن',   price: 18000, old: 22000 },
+        { id: 'long',  label: 'ردن طويل', price: 19000, old: 25000 },
       ]},
       { key: 'print', label: 'الطبعة', style: 'swatch', values: [
         { id: 'arachne',      label: 'Arachne' },
@@ -78,7 +89,6 @@ window.PRODUCTS = [
         { id: 'rune',         label: 'Rune' },
         { id: 'wraith',       label: 'Wraith' },
         { id: 'claw',         label: 'Claw' },
-        { id: 'violet',       label: 'Violet Storm' },
         { id: 'azure',        label: 'Azure' },
         { id: 'plain',        label: 'سادة' },
       ]},
@@ -96,7 +106,6 @@ window.PRODUCTS = [
       { sleeve: 'short', print: 'rune',         imgs: [p('tee-s-rune')] },
       { sleeve: 'short', print: 'wraith',       imgs: [p('tee-s-wraith'), l('set-42')] },
       { sleeve: 'short', print: 'claw',         imgs: [p('tee-s-claw')] },
-      { sleeve: 'short', print: 'violet',       imgs: [p('tee-s-violet')] },
       { sleeve: 'short', print: 'azure',        imgs: [p('tee-s-azure'), l('set-40')] },
       { sleeve: 'short', print: 'plain',        imgs: [p('tee-s-plain')] },
       { sleeve: 'long',  print: 'arachne',      imgs: [p('tee-l-arachne')] },
@@ -150,37 +159,52 @@ window.PRODUCTS = [
   {
     id: 'pants',
     cat: 'pants',
-    name: 'بجامة بطبعة خاصة',
-    desc: 'بجامة قطن مريحة بقصة واسعة من فوق وضيقة من الأسفل، بخصر مطاط وأربطة. عرض: قطعتين بـ 25 ألف.',
+    name: 'بجامة – طبعة وحدة',
+    desc: 'بجامة قطن مريحة بقصة واسعة من فوق وضيقة من الأسفل، بخصر مطاط وأربطة، وطبعة وحدة. عرض: قطعتين بـ 25 ألف.',
     badge: 'عرض 2 بـ 25 ألف',
     price: 15000,
     options: [
       { key: 'print', label: 'الطبعة', style: 'swatch', values: [
-        { id: 'fallen-angel', label: 'Fallen Angel' },
         { id: 'reaper',       label: 'Reaper' },
         { id: 'arachne',      label: 'Arachne' },
         { id: 'sigil',        label: 'Sigil' },
-        { id: 'thunder',      label: 'Thunder' },
         { id: 'yin-skull',    label: 'Yin Skull' },
         { id: 'red-dragon',   label: 'Red Dragon' },
-        { id: 'eternal',      label: 'Eternal' },
         { id: 'nocturne',     label: 'Nocturne' },
         { id: 'azure',        label: 'Azure' },
         { id: 'plain',        label: 'سادة' },
       ]},
     ],
     variants: [
-      { print: 'fallen-angel', imgs: [p('pants-fallen-angel'), l('post-14'), l('set-38')] },
       { print: 'reaper',       imgs: [p('pants-reaper'), l('post-13'), l('set-38')] },
       { print: 'arachne',      imgs: [p('pants-arachne'), l('post-8'), l('set-39')] },
       { print: 'sigil',        imgs: [p('pants-sigil'), l('post-3'), l('set-39')] },
-      { print: 'thunder',      imgs: [p('pants-thunder'), l('pants-thunder-real'), l('set-42')] },
       { print: 'yin-skull',    imgs: [p('pants-yin-skull'), l('set-40')] },
       { print: 'red-dragon',   imgs: [p('pants-red-dragon'), l('post-15')] },
-      { print: 'eternal',      imgs: [p('pants-eternal'), l('post-15')] },
       { print: 'nocturne',     imgs: [p('pants-nocturne'), l('post-17')] },
       { print: 'azure',        imgs: [p('pants-azure'), l('set-40')] },
       { print: 'plain',        imgs: [p('pants-plain')] },
+    ],
+  },
+
+  {
+    id: 'pants-double',
+    cat: 'pants',
+    name: 'بجامة – طبعتين',
+    desc: 'بجامة قطن مريحة بقصة واسعة من فوق وضيقة من الأسفل، بخصر مطاط وأربطة، وطبعتين على الرجلين.',
+    badge: 'طبعتين',
+    price: 20000,
+    options: [
+      { key: 'print', label: 'الطبعة', style: 'swatch', values: [
+        { id: 'fallen-angel', label: 'Fallen Angel' },
+        { id: 'thunder',      label: 'Thunder' },
+        { id: 'eternal',      label: 'Eternal' },
+      ]},
+    ],
+    variants: [
+      { print: 'fallen-angel', imgs: [p('pants-fallen-angel'), l('post-14'), l('set-38')] },
+      { print: 'thunder',      imgs: [p('pants-thunder'), l('pants-thunder-real'), l('set-42')] },
+      { print: 'eternal',      imgs: [p('pants-eternal'), l('post-15')] },
     ],
   },
 
@@ -191,7 +215,7 @@ window.PRODUCTS = [
     desc: 'اختار طبعة التيشيرت (نص ردن) وطبعة البجامة اللي تعجبك، وخذهم طقم بسعر أقل من القطع بالمفرد.',
     badge: 'وفّر',
     price: 32000,   // confirm
-    old: 35000,
+    old: 37000,
     cover: p('set-cover'),
     extraImgs: [l('set-39'), l('set-38'), l('set-40'), l('set-42')],
     options: [
@@ -210,9 +234,7 @@ window.PRODUCTS = [
       { key: 'pants', label: 'البجامة', style: 'swatch', values: [
         { id: 'sigil',        label: 'Sigil',        img: p('pants-sigil') },
         { id: 'arachne',      label: 'Arachne',      img: p('pants-arachne') },
-        { id: 'fallen-angel', label: 'Fallen Angel', img: p('pants-fallen-angel') },
         { id: 'reaper',       label: 'Reaper',       img: p('pants-reaper') },
-        { id: 'thunder',      label: 'Thunder',      img: p('pants-thunder') },
         { id: 'yin-skull',    label: 'Yin Skull',    img: p('pants-yin-skull') },
         { id: 'nocturne',     label: 'Nocturne',     img: p('pants-nocturne') },
         { id: 'plain',        label: 'سادة',         img: p('pants-plain') },
@@ -221,12 +243,23 @@ window.PRODUCTS = [
   },
 
   {
+    id: 'violet-storm',
+    cat: 'tee',
+    name: 'تيشيرت كومبريشن – Violet Storm',
+    desc: 'إصدار خاص: تيشيرت كومبريشن نص ردن بطبعة برق بنفسجية على الصدر والأكتاف. قماش مطاطي ضاغط ومريح للجم.',
+    badge: 'إصدار خاص',
+    price: 35000,
+    imgs: [p('tee-s-violet')],
+  },
+
+  {
     id: 'women-compression',
     cat: 'tee',
     name: 'كومبريشن نسائي – ردن طويل',
     desc: 'تيشيرت كومبريشن نسائي بردن طويل وطبعة بنفسجية على الصدر. يلبس ضيق ومريح للجم واليوم العادي.',
     badge: 'نسائي',
-    price: 20000,   // confirm
+    price: 19000,
+    old: 25000,
     imgs: [p('women-lilac'), l('post-16')],
   },
 
@@ -235,7 +268,7 @@ window.PRODUCTS = [
     cat: 'acc',
     name: 'قلادة Sigil',
     desc: 'قلادة معدن بسلسلة فضية ورمز Sigil. متوفرة بالأسود والأحمر.',
-    price: 10000,   // confirm
+    price: 8000,
     sizes: [],
     options: [
       { key: 'color', label: 'اللون', style: 'color', values: [
@@ -253,7 +286,7 @@ window.PRODUCTS = [
     cat: 'acc',
     name: 'قلادة السيف',
     desc: 'قلادة سيف معدنية بسلسلة سوداء عريضة.',
-    price: 10000,   // confirm
+    price: 8000,
     sizes: [],
     imgs: [p('acc-sword')],
   },
@@ -262,7 +295,7 @@ window.PRODUCTS = [
     cat: 'acc',
     name: 'قلادة الأجنحة',
     desc: 'سلسلة فضية بقطعة أجنحة قوطية بالنص.',
-    price: 10000,   // confirm
+    price: 8000,
     sizes: [],
     imgs: [p('acc-wings')],
   },
@@ -271,7 +304,7 @@ window.PRODUCTS = [
     cat: 'acc',
     name: 'سوار الدمبل',
     desc: 'سوار خرز حجر طبيعي أسود وأبيض بقطع دمبل معدنية. هدية حلوة لأي واحد يحب الجم.',
-    price: 10000,   // confirm
+    price: 10000,
     sizes: [],
     imgs: [p('acc-bracelet')],
   },
