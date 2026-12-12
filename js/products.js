@@ -6,9 +6,9 @@
    ========================================================== */
 
 window.STORE = {
-  // WhatsApp number that receives orders: 964 + the number without the leading 0
-  whatsapp: '9647813783701',
-  whatsappDisplay: '0781 378 3701',
+  // Store WhatsApp (footer, chat button, backup ordering): 964 + the number without the leading 0
+  whatsapp: '9647782313885',
+  whatsappDisplay: '0778 231 3885',
   instagram: 'https://www.instagram.com/daney._.store/',
 
   // Delivery fee (IQD). From the store's stories: 5,000 to every governorate, within 48 hours.
